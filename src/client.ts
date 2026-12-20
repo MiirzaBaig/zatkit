@@ -18,6 +18,7 @@ export class GatewayError extends Error {
 	constructor(
 		readonly status: number,
 		readonly errors: ValidationMessage[] = [],
+		readonly warnings: ValidationMessage[] = [],
 	) {
 		super(`ZATCA request failed (${status})`);
 	}
@@ -36,8 +37,8 @@ function basic(c: Csid) {
 function messages(value: unknown): ValidationMessage[] {
 	if (!Array.isArray(value)) return [];
 	return value.map((m) => ({
-		code: String(m?.code ?? ""),
-		message: String(m?.message ?? ""),
+		code: String(m?.code ?? m?.errorCode ?? ""),
+		message: String(m?.message ?? m?.errorMessage ?? ""),
 	}));
 }
 export function createClient(
@@ -66,22 +67,26 @@ export function createClient(
 			return { status, data: {}, warnings: [] };
 		const data = await response.json().catch(() => null);
 		const validation = data?.validationResults;
-		const errors = messages(validation?.errorMessages);
+		const errors = [
+			...messages(validation?.errorMessages),
+			...messages(data?.errors),
+		];
+		const warnings = messages(validation?.warningMessages);
 		if (
 			!response.ok ||
 			!data ||
 			errors.length ||
 			validation?.status === "ERROR"
 		)
-			throw new GatewayError(status, errors);
-		return { status, data, warnings: messages(validation?.warningMessages) };
+			throw new GatewayError(status, errors, warnings);
+		return { status, data, warnings };
 	}
 	async function issue(
 		path: string,
 		body: object,
 		headers: Record<string, string>,
 	): Promise<Csid> {
-		const { status, data } = await post(path, body, headers);
+		const { status, data, warnings } = await post(path, body, headers);
 		const { requestID, binarySecurityToken, secret } = data;
 		if (
 			!requestID ||
@@ -91,7 +96,7 @@ export function createClient(
 			!secret ||
 			(typeof requestID === "number" && !Number.isSafeInteger(requestID))
 		)
-			throw new GatewayError(status);
+			throw new GatewayError(status, [], warnings);
 		return { requestID: String(requestID), binarySecurityToken, secret };
 	}
 	async function submit(
@@ -134,7 +139,7 @@ export function createClient(
 			["PASS", "WARNING"].includes(data.validationResults?.status)
 		)
 			return { status, warnings, result: "checked" as const };
-		throw new GatewayError(status);
+		throw new GatewayError(status, [], warnings);
 	}
 	return {
 		compliance: (csr: string, otp: string) =>

@@ -57,3 +57,46 @@ test("disabled clearance never follows a redirect", async () => {
 	assert.equal((await client.clear(invoice, auth)).result, "disabled");
 	await assert.rejects(client.report(invoice, auth), GatewayError);
 });
+test("preserve warnings alongside reporting errors", async () => {
+	const warning = {
+		code: "certificate-issuer-name",
+		message: "issuer mismatch",
+	};
+	const error = { code: "certificate-permissions", message: "seller mismatch" };
+	const client = createClient("sandbox", async () =>
+		Response.json(
+			{
+				reportingStatus: "NOT_REPORTED",
+				validationResults: {
+					status: "ERROR",
+					warningMessages: [warning],
+					errorMessages: [error],
+				},
+			},
+			{ status: 400 },
+		),
+	);
+	await assert.rejects(client.report(invoice, auth), {
+		status: 400,
+		errors: [error],
+		warnings: [warning],
+	});
+});
+test("retain onboarding diagnostics without attaching the response", async () => {
+	const client = createClient("sandbox", async () =>
+		Response.json(
+			{
+				errors: [{ errorCode: "Invalid-CSR", errorMessage: "invalid request" }],
+				secret: "ignored",
+			},
+			{ status: 400 },
+		),
+	);
+	await assert.rejects(client.compliance("csr", "test"), (e) => {
+		assert.deepEqual(e.errors, [
+			{ code: "Invalid-CSR", message: "invalid request" },
+		]);
+		assert.equal("secret" in e, false);
+		return true;
+	});
+});
