@@ -1,4 +1,4 @@
-name: check
+name: zatkit
 on: [push, pull_request]
 permissions:
   contents: read

@@ -1,5 +1,5 @@
 {
-  "name": "zatca-ts",
+  "name": "zatkit",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -13,7 +13,8 @@
     "test": "npm run build && node --test test/*.test.js",
     "check": "biome check src test && npm test",
     "format": "biome check --write src test",
-    "test:sdk": "npm run check && node test/validate-sdk.mjs"
+    "test:sdk": "npm run check && node test/validate-sdk.mjs",
+    "prepare": "npm run build"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.11",
@@ -24,5 +25,11 @@
     "@noble/curves": "^2.5.1",
     "@xmldom/xmldom": "^0.9.12",
     "asn1js": "^4.1.0"
+  },
+  "description": "saudi zatca e-invoicing for typescript. one call, signed invoice.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/MiirzaBaig/zatkit.git"
   }
 }

@@ -27,8 +27,8 @@ test("mock onboarding, warnings and clearance", async () => {
 			{ status: 202 },
 		);
 	});
-	const first = await client.compliance("csr", "123456");
-	assert.equal(calls[0].headers.OTP, "123456");
+	const first = await client.compliance("csr", "mock-code");
+	assert.equal(calls[0].headers.OTP, "mock-code");
 	assert.equal((await client.check(invoice, first)).result, "checked");
 	const second = await client.production(first);
 	assert.equal((await client.report(invoice, second)).warnings[0].code, "w");
