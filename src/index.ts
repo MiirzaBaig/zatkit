@@ -1,6 +1,11 @@
 export { buildInvoice } from "./builder.js";
 export { hashInvoice } from "./hash.js";
 export {
+	type Credentials,
+	createInvoice,
+	type InvoiceOrder,
+} from "./invoice.js";
+export {
 	type Chain,
 	type Line,
 	nextChain,

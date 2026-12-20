@@ -20,6 +20,8 @@
     "typescript": "^7.1.2"
   },
   "dependencies": {
-    "@xmldom/xmldom": "^0.9.12"
+    "@noble/curves": "^2.5.1",
+    "@xmldom/xmldom": "^0.9.12",
+    "asn1js": "^4.1.0"
   }
 }
