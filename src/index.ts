@@ -8,3 +8,4 @@ export {
 	type Party,
 	validateOrder,
 } from "./order.js";
+export { encodeQr, type Stamp } from "./qr.js";
