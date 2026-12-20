@@ -1,0 +1,135 @@
+# zatkit
+
+saudi zatca e-invoicing for typescript. one call, signed invoice.
+
+zatkit builds phase 2 invoices and credit and debit notes for node, bun and deno. it signs simplified invoices locally and prepares standard invoices for clearance.
+
+## why zatkit
+
+the earlier [typescript library](https://github.com/wes4m/zatca-xml-js) has gone years without a commit. its open issues include reused invoice identifiers, discount calculations and rejected responses with warnings. zatkit gives each document its own uuid, calculates money with integer arithmetic and returns gateway warnings to your app.
+
+## install from github
+
+```sh
+npm install github:MiirzaBaig/zatkit
+```
+
+use node 22 or 24 with git installed. the install builds the package from source. pin a commit for reproducible builds. zatkit is not published to npm.
+
+## quick start
+
+this example signs the first simplified invoice on a test device. pass the device credentials from your app. replace the sample seller with the one on your certificate.
+
+```ts
+import { createInvoice, nextChain, type Credentials } from "zatkit"
+export function firstSale(credentials: Credentials) {
+  const issuedAt = new Date().toISOString().slice(0, 19) + "Z"
+  const { xml, qr, hash } = createInvoice({
+    profile: "simplified", kind: "invoice", id: "inv-1", uuid: crypto.randomUUID(),
+    issuedAt, deliveryDate: issuedAt.slice(0, 10), paymentCode: "10", chain: nextChain(), credentials,
+    seller: { name: "test shop", vat: "399999999900003", crn: "1010123456", street: "king road", building: "1234", district: "north", city: "riyadh", postal: "12345" },
+    lines: [{ name: "coffee", quantity: "2", price: "10.00" }] })
+  return { xml, qr, hash }
+}
+```
+
+the two cups cost 20.00 sar before tax. vat is 3.00 sar and the payable amount is 23.00 sar.
+
+| result | simplified | standard |
+| --- | --- | --- |
+| `xml` | signed ubl 2.1 with an xades stamp | unsigned ubl 2.1 ready for clearance |
+| `qr` | base64 tlv payload for a qr renderer | `null` until clearance. use the qr in the returned xml |
+| `hash` | base64 sha-256 invoice digest | same digest before and after clearance |
+
+## what works today
+
+- domestic sar sales at 15% vat, decimal quantities, line discounts and half-up rounding
+- standard and simplified invoices, credit notes and debit notes. notes require `original` and `reason`
+- invoice hashing, previous invoice hash and counter, secp256k1 signing and nine qr tags for simplified invoices
+- device requests, compliance checks, reporting and clearance with separate sandbox, simulation and production clients
+
+pass prices before vat and quantities as decimal strings. the current builder uses pieces as the unit. standard invoices require a buyer. see the [order types](src/order.ts) for the full input.
+
+**keep one chain per device.** use `nextChain()` only once. for the following document use `nextChain({ counter: order.chain.counter, hash })`. reserve the next counter and save the document and chain together before submission. serialize concurrent sales on the same device. keep the original xml for retries.
+
+## onboard a device
+
+continue in the same file as the quick start. these examples target the public developer sandbox. use dummy seller data and the test inputs from the [developer portal manual](https://zatca.gov.sa/en/E-Invoicing/Introduction/Guidelines/Documents/DEVELOPER-PORTAL-MANUAL.pdf). keep credentials for each environment separate.
+
+```ts
+import { X509Certificate } from "node:crypto"
+import { createClient, createCsr, type Device, type Order } from "zatkit"
+
+const client = createClient("sandbox")
+
+export async function onboard(device: Device, privateKey: Uint8Array, otp: string, checks: Order[]) {
+  const csr = createCsr(device, privateKey, "sandbox")
+  const compliance = await client.compliance(csr, otp)
+  const encoded = Buffer.from(compliance.binarySecurityToken, "base64").toString()
+  const certificate = new X509Certificate(Buffer.from(encoded, "base64"))
+  const credentials = { privateKey, certificate }
+
+  for (const order of checks) {
+    const input = order.profile === "simplified" ? { ...order, credentials } : order
+    const doc = createInvoice(input)
+    const result = await client.check({ uuid: order.uuid, ...doc }, compliance)
+    if (result.warnings.length) console.warn(result.warnings)
+  }
+  return client.production(compliance)
+}
+```
+
+for both profiles, set the [device](src/csr.ts) profile to `"1100"`. supply six test orders with distinct ids, uuids and chain positions. include an invoice, credit note and debit note for each profile. `client.production` requests a production csid **inside the selected environment**.
+
+## report or clear
+
+use the client above. pass the issued csid for authentication and the matching signing credentials for simplified sales.
+
+```ts
+import type { Csid } from "zatkit"
+
+export async function submit(order: Order, auth: Csid, credentials: Credentials) {
+  if (order.profile === "simplified") {
+    const doc = createInvoice({ ...order, credentials })
+    return client.report({ uuid: order.uuid, ...doc }, auth)
+  }
+  const doc = createInvoice(order)
+  const result = await client.clear({ uuid: order.uuid, ...doc }, auth)
+  if (result.result !== "cleared") throw new Error("clearance unavailable")
+  return result
+}
+```
+
+save the cleared xml before delivering a standard invoice. inspect `warnings` even on success. a `GatewayError` carries the http status, errors and warnings.
+
+**keys stay with you.** zatkit never stores private keys. pass a 32-byte secp256k1 private key and a matching `X509Certificate` in memory. keep keys, csids and one-time codes out of logs and source control.
+
+## verified
+
+| check | result |
+| --- | --- |
+| official zatca sdk 238-r4.0.0 | all six document types passed xsd, european and saudi business rules and previous hash checks. all three simplified documents also passed qr and signature validation |
+| official samples | 26 of 26 hashes, signed properties, signatures and qr payloads matched. the validator accepted 20 valid cases and rejected all six intentional errors |
+| public developer sandbox | final run passed 10 of 10 requests with http 200 and zero warnings. both csids, six compliance checks, reporting and clearance |
+| node, bun and deno | 45 checks passed on each runtime with the external samples enabled |
+
+the sandbox issued a fixed production certificate matching the official sdk test pair. the final reporting test used that pair. compliance used a fresh device key. real taxpayer onboarding and production submission remain unverified.
+
+### run the checks
+
+```sh
+npm ci
+npm run check
+```
+
+the offline tests use bash and openssl. for the full validation run, install java 21, set `ZATCA_SAMPLES` to the official sdk's `Data/Samples` directory and run `npm run test:sdk`. the sdk stays outside the project. the suite makes no gateway calls.
+
+## roadmap
+
+- zero-rated, exempt, out-of-scope and mixed vat categories
+- document discounts, advance payments and foreign currencies
+- more examples for durable invoice chains and retry handling
+
+## license
+
+[mit](LICENSE) © 2026 mirza baig. zatkit is independent and is not affiliated with zatca.
