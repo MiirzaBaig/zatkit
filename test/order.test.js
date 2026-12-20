@@ -22,3 +22,13 @@ test("reject invalid orders", () => {
 		assert.throws(() => validateOrder({ ...order, ...change }));
 	assert.throws(() => nextChain({ counter: 1, hash: "x" }));
 });
+test("payment and delivery are explicit", () => {
+	assert.throws(
+		() => validateOrder({ ...order, deliveryDate: "2026-02-30" }),
+		/deliveryDate/,
+	);
+	assert.throws(
+		() => validateOrder({ ...order, paymentCode: undefined }),
+		/paymentCode/,
+	);
+});

@@ -52,7 +52,7 @@ export function createClient(
 	) {
 		const response = await transport(base + path, {
 			method: "POST",
-			redirect: "error",
+			redirect: "manual",
 			headers: {
 				"Accept-Version": "V2",
 				"Content-Type": "application/json",

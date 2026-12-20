@@ -47,6 +47,8 @@ export type Order = {
 	id: string;
 	uuid: string;
 	issuedAt: string;
+	deliveryDate: string;
+	paymentCode: "10" | "30" | "42" | "48";
 	seller: Party & { crn: string };
 	chain: Chain;
 	lines: readonly Line[];
@@ -93,6 +95,14 @@ export function validateOrder(o: Order) {
 		date.toISOString().replace(".000", "") !== o.issuedAt
 	)
 		throw Error("invalid issuedAt");
+	field(o.paymentCode, "paymentCode", /^(10|30|42|48)$/);
+	field(o.deliveryDate, "deliveryDate", /^\d{4}-\d\d-\d\d$/);
+	const delivery = new Date(o.deliveryDate);
+	if (
+		!Number.isFinite(delivery.valueOf()) ||
+		delivery.toISOString().slice(0, 10) !== o.deliveryDate
+	)
+		throw Error("invalid deliveryDate");
 	field(o.profile, "profile", /^(standard|simplified)$/);
 	field(o.kind, "kind", /^(credit|debit|invoice)$/);
 	if (o.kind !== "invoice") {

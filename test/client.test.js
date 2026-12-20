@@ -35,7 +35,7 @@ test("mock onboarding, warnings and clearance", async () => {
 	assert.equal((await client.clear(invoice, second)).xml, invoice.xml);
 	assert.equal(calls[4].headers["Clearance-Status"], "1");
 	assert.equal(JSON.parse(calls[4].body).uuid, order.uuid);
-	assert.equal(calls[4].redirect, "error");
+	assert.equal(calls[4].redirect, "manual");
 });
 test("reject wrong uuid, auth failures and negative business results", async () => {
 	for (const status of [200, 401, 500]) {
@@ -48,4 +48,12 @@ test("reject wrong uuid, auth failures and negative business results", async () 
 			/inconsistent/,
 		);
 	}
+});
+test("disabled clearance never follows a redirect", async () => {
+	const client = createClient(
+		"sandbox",
+		async () => new Response(null, { status: 303 }),
+	);
+	assert.equal((await client.clear(invoice, auth)).result, "disabled");
+	await assert.rejects(client.report(invoice, auth), GatewayError);
 });

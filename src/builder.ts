@@ -87,10 +87,10 @@ export function buildInvoice(o: Order) {
 		a("AccountingSupplierParty", party(o.seller, o.seller.crn)) +
 		a("AccountingCustomerParty", o.buyer ? party(o.buyer) : "");
 	const payment =
-		a("Delivery", b("ActualDeliveryDate", date)) +
+		a("Delivery", b("ActualDeliveryDate", o.deliveryDate)) +
 		a(
 			"PaymentMeans",
-			b("PaymentMeansCode", "10") +
+			b("PaymentMeansCode", o.paymentCode) +
 				(o.kind === "invoice" ? "" : b("InstructionNote", o.reason)),
 		);
 	const items = lines
