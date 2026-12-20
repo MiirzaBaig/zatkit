@@ -1,4 +1,5 @@
 export { buildInvoice } from "./builder.js";
+export { createCsr, type Device, type Environment } from "./csr.js";
 export { hashInvoice } from "./hash.js";
 export {
 	type Credentials,
