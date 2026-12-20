@@ -12,7 +12,8 @@
     "build": "tsc",
     "test": "npm run build && node --test test/*.test.js",
     "check": "biome check src test && npm test",
-    "format": "biome check --write src test"
+    "format": "biome check --write src test",
+    "test:sdk": "npm run check && node test/validate-sdk.mjs"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.11",

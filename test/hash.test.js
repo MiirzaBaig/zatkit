@@ -1,6 +1,4 @@
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
 import test from "node:test";
 import { buildInvoice, hashInvoice, nextChain } from "../dist/index.js";
 import { order } from "./example.js";
@@ -22,15 +20,3 @@ test("canonical hash matches libxml and preserves significant space", () => {
 	assert.notEqual(hashInvoice(xml.replace("</Invoice>", " </Invoice>")), hash);
 	assert.throws(() => hashInvoice(`<!DOCTYPE Invoice>${xml}`));
 });
-const samples = process.env.ZATCA_SAMPLES;
-if (samples) {
-	const files = readdirSync(samples, { recursive: true }).filter((f) =>
-		f.endsWith(".xml"),
-	);
-	assert.ok(files.length);
-	for (const f of files)
-		test(f, () => {
-			const xml = readFileSync(join(samples, f), "utf8");
-			assert.equal(hashInvoice(xml), xml.match(/<ds:DigestValue>(.*?)</)?.[1]);
-		});
-}

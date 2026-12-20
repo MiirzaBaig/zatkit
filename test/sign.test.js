@@ -1,11 +1,8 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { randomBytes, X509Certificate } from "node:crypto";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import test from "node:test";
 import { createInvoice, hashInvoice } from "../dist/index.js";
-import { properties } from "../dist/xades.js";
 import { order } from "./example.js";
 
 const key = () => randomBytes(32);
@@ -67,18 +64,3 @@ test("standard awaits clearance", () => {
 		null,
 	);
 });
-if (process.env.ZATCA_SAMPLES)
-	test("sdk signed properties", () => {
-		const xml = readFileSync(
-			join(
-				process.env.ZATCA_SAMPLES,
-				"Simplified/Invoice/Simplified_Invoice.xml",
-			),
-			"utf8",
-		);
-		const cert = new X509Certificate(
-			Buffer.from(xml.match(/<ds:X509Certificate>(.*?)</)[1], "base64"),
-		);
-		const props = properties(cert, xml.match(/<xades:SigningTime>(.*?)</)[1]);
-		assert.ok(xml.includes(props.digest));
-	});
