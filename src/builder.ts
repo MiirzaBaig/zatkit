@@ -62,6 +62,7 @@ function totals({
 	vat,
 	groups,
 	payable,
+	prepaid,
 	entries,
 	allowances,
 	charges,
@@ -100,10 +101,45 @@ function totals({
 				amount("TaxInclusiveAmount", net + vat) +
 				(allowances ? amount("AllowanceTotalAmount", allowances) : "") +
 				(charges ? amount("ChargeTotalAmount", charges) : "") +
+				(prepaid ? amount("PrepaidAmount", prepaid) : "") +
 				(rounding ? amount("PayableRoundingAmount", rounding) : "") +
 				amount("PayableAmount", payable),
 		)
 	);
+}
+function advanceLines({ advances, lines }: Totals) {
+	const standard = category({ category: "S" });
+	return advances
+		.map(({ item, net, vat }, i) => {
+			const ref =
+				id(item.id) +
+				b("UUID", item.uuid) +
+				b("IssueDate", item.issuedAt.slice(0, 10)) +
+				b("IssueTime", item.issuedAt.slice(11)) +
+				b("DocumentTypeCode", "386");
+			const sub =
+				amount("TaxableAmount", net) +
+				amount("TaxAmount", vat) +
+				a("TaxCategory", standard);
+			const tax =
+				amount("TaxAmount", 0n) +
+				amount("RoundingAmount", 0n) +
+				a("TaxSubtotal", sub);
+			return a(
+				"InvoiceLine",
+				id(String(lines.length + i + 1)) +
+					b("InvoicedQuantity", "0.000000", ' unitCode="PCE"') +
+					amount("LineExtensionAmount", 0n) +
+					a("DocumentReference", ref) +
+					a("TaxTotal", tax) +
+					a(
+						"Item",
+						b("Name", "Advance payment") + a("ClassifiedTaxCategory", standard),
+					) +
+					a("Price", amount("PriceAmount", 0n)),
+			);
+		})
+		.join("");
 }
 export function buildInvoice(o: Order) {
 	return renderInvoice(o, validateOrder(o));
@@ -111,7 +147,10 @@ export function buildInvoice(o: Order) {
 export function renderInvoice(o: Order, result: Totals) {
 	const { lines } = result;
 	const date = o.issuedAt.slice(0, 10);
-	const code = { invoice: "388", credit: "381", debit: "383" }[o.kind];
+	const code = { invoice: "388", advance: "386", credit: "381", debit: "383" }[
+		o.kind
+	];
+	const note = o.kind === "credit" || o.kind === "debit";
 	const type = o.profile === "standard" ? "01" : "02";
 	const header =
 		b("ProfileID", "reporting:1.0") +
@@ -123,7 +162,7 @@ export function renderInvoice(o: Order, result: Totals) {
 		b("DocumentCurrencyCode", "SAR") +
 		b("TaxCurrencyCode", "SAR");
 	const refs =
-		(o.kind === "invoice"
+		(!note
 			? ""
 			: a("BillingReference", a("InvoiceDocumentReference", id(o.original)))) +
 		a(
@@ -139,7 +178,7 @@ export function renderInvoice(o: Order, result: Totals) {
 		a(
 			"PaymentMeans",
 			b("PaymentMeansCode", o.paymentCode) +
-				(o.kind === "invoice" ? "" : b("InstructionNote", o.reason)),
+				(!note ? "" : b("InstructionNote", o.reason)),
 		);
 	const items = lines
 		.map(({ line, net, discount, vat, tax: classification }, i) => {
@@ -172,5 +211,5 @@ export function renderInvoice(o: Order, result: Totals) {
 			);
 		})
 		.join("");
-	return `<Invoice xmlns="${ns.invoice}" xmlns:cac="${ns.cac}" xmlns:cbc="${ns.cbc}" xmlns:ext="${ns.ext}">${header}${refs}${parties}${payment}${totals(result)}${items}</Invoice>`;
+	return `<Invoice xmlns="${ns.invoice}" xmlns:cac="${ns.cac}" xmlns:cbc="${ns.cbc}" xmlns:ext="${ns.ext}">${header}${refs}${parties}${payment}${totals(result)}${items}${advanceLines(result)}</Invoice>`;
 }

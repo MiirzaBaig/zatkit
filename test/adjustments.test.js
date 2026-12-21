@@ -46,3 +46,24 @@ test("require a reason code on document charges", () =>
 			}),
 		/reasonCode/,
 	));
+
+import { prepaid } from "./example.js";
+
+test("apply two advances to the final balance", () => {
+	const sale = { ...order, ...prepaid };
+	const xml = buildInvoice(sale);
+	assert.match(xml, /PrepaidAmount currencyID="SAR">1150.00</);
+	assert.match(xml, /PayableAmount currencyID="SAR">1035.00</);
+	assert.equal(xml.match(/<cbc:DocumentTypeCode>386/g).length, 2);
+	assert.match(
+		buildInvoice({ ...order, kind: "advance" }),
+		/name="0200000">386</,
+	);
+	const [a] = sale.advances;
+	for (const advances of [
+		[a, a],
+		[{ ...a, net: "2001" }],
+		[{ ...a, issuedAt: "2030-01-01T00:00:00Z" }],
+	])
+		assert.throws(() => validateOrder({ ...sale, advances }));
+});

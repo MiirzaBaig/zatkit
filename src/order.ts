@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import type { Adjustment } from "./adjustments.js";
-import { field } from "./fields.js";
+import type { Advance } from "./advances.js";
+import { field, timestamp, uuid } from "./fields.js";
 import { calculate } from "./totals.js";
 import type { Vat } from "./vat.js";
 
@@ -64,8 +65,14 @@ export type Order = {
 	| { profile: "simplified"; buyer?: Party }
 ) &
 	(
-		| { kind: "invoice" }
-		| { kind: "credit" | "debit"; original: string; reason: string }
+		| { kind: "invoice"; advances?: readonly Advance[] }
+		| { kind: "advance"; advances?: never }
+		| {
+				kind: "credit" | "debit";
+				advances?: never;
+				original: string;
+				reason: string;
+		  }
 	);
 
 function party(p: Party, key: string) {
@@ -77,14 +84,8 @@ function party(p: Party, key: string) {
 }
 export function validateOrder(o: Order) {
 	field(o.id, "id");
-	field(o.uuid, "uuid", /^[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}$/i);
-	field(o.issuedAt, "issuedAt", /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/);
-	const date = new Date(o.issuedAt);
-	if (
-		!Number.isFinite(date.valueOf()) ||
-		date.toISOString().replace(".000", "") !== o.issuedAt
-	)
-		throw Error("invalid issuedAt");
+	uuid(o.uuid, "uuid");
+	timestamp(o.issuedAt, "issuedAt");
 	field(o.paymentCode, "paymentCode", /^(10|30|42|48)$/);
 	field(o.deliveryDate, "deliveryDate", /^\d{4}-\d\d-\d\d$/);
 	const delivery = new Date(o.deliveryDate);
@@ -94,8 +95,8 @@ export function validateOrder(o: Order) {
 	)
 		throw Error("invalid deliveryDate");
 	field(o.profile, "profile", /^(standard|simplified)$/);
-	field(o.kind, "kind", /^(credit|debit|invoice)$/);
-	if (o.kind !== "invoice") {
+	field(o.kind, "kind", /^(credit|debit|invoice|advance)$/);
+	if (o.kind === "credit" || o.kind === "debit") {
 		field(o.original, "original");
 		field(o.reason, "reason");
 	}

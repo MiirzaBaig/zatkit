@@ -11,7 +11,7 @@ import {
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { createInvoice } from "../dist/index.js";
-import { adjusted, mixed, order, other } from "./example.js";
+import { adjusted, mixed, order, other, prepaid } from "./example.js";
 
 const samples = process.env.ZATCA_SAMPLES;
 assert.ok(
@@ -106,6 +106,9 @@ try {
 				mixed: { lines: mixed },
 				combined: { lines: [...mixed, ...other] },
 				adjusted,
+				...(kind === "invoice"
+					? { prepaid, advance: { kind: "advance" } }
+					: {}),
 			})) {
 				const path = join(work, `${profile}-${kind}-${name}.xml`);
 				writeFileSync(path, createInvoice({ ...request, ...changes }).xml);

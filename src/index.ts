@@ -1,4 +1,5 @@
 export type { Adjustment } from "./adjustments.js";
+export type { Advance } from "./advances.js";
 export { buildInvoice } from "./builder.js";
 export {
 	type Csid,

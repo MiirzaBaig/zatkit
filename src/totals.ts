@@ -1,4 +1,5 @@
 import { adjustments } from "./adjustments.js";
+import { appliedAdvances } from "./advances.js";
 import { field, units } from "./fields.js";
 import type { Order } from "./order.js";
 import { type Vat, validateVat } from "./vat.js";
@@ -47,7 +48,11 @@ export function calculate(order: Order) {
 	const rounding = raw.startsWith("-")
 		? -units(raw.slice(1), "rounding", 2)
 		: units(raw, "rounding", 2);
-	const payable = net + vat + rounding;
+	const advances = appliedAdvances(order);
+	const prepaid = advances.reduce((sum, p) => sum + p.net + p.vat, 0n);
+	if (advances.length && (groups.length !== 1 || !byCategory.has("S")))
+		throw Error("advances require standard-rated lines");
+	const payable = net + vat + rounding - prepaid;
 	if (payable < 0n) throw Error("negative payable amount");
 	return {
 		lines,
@@ -55,6 +60,8 @@ export function calculate(order: Order) {
 		net,
 		vat,
 		payable,
+		advances,
+		prepaid,
 		entries,
 		allowances,
 		charges,

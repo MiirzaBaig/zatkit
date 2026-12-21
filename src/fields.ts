@@ -16,3 +16,15 @@ export function money(n: bigint): string {
 	if (n < 0n) return `-${money(-n)}`;
 	return `${String(n / 100n)}.${String(n % 100n).padStart(2, "0")}`;
 }
+export function uuid(value: string, key: string) {
+	field(value, key, /^[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}$/i);
+}
+export function timestamp(value: string, key: string) {
+	field(value, key, /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/);
+	const date = new Date(value);
+	if (
+		!Number.isFinite(date.valueOf()) ||
+		date.toISOString().replace(".000", "") !== value
+	)
+		throw Error(`invalid ${key}`);
+}

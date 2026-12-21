@@ -62,3 +62,23 @@ export const adjusted = {
 	],
 	rounding: "-0.04",
 };
+export const prepaid = {
+	lines: [{ name: "goods", quantity: "1", price: "2000" }],
+	adjustments: [
+		{ kind: "allowance", amount: "100", reason: "discount", category: "S" },
+	],
+	advances: [
+		{
+			id: "a1",
+			uuid: "a79760f7-2f48-4da9-85a5-40459a147c80",
+			issuedAt: "2025-12-01T10:00:00Z",
+			net: "600",
+		},
+		{
+			id: "a2",
+			uuid: "b79760f7-2f48-4da9-85a5-40459a147c81",
+			issuedAt: "2025-12-02T10:00:00Z",
+			net: "400",
+		},
+	],
+};
