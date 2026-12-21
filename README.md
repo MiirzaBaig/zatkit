@@ -43,12 +43,33 @@ the two cups cost 20.00 sar before tax. vat is 3.00 sar and the payable amount i
 
 ## what works today
 
-- domestic sar sales at 15% vat, decimal quantities, line discounts and half-up rounding
+- domestic sar sales with standard, zero-rated, exempt and out-of-scope lines, decimal quantities, line discounts and half-up rounding
 - standard and simplified invoices, credit notes and debit notes. notes require `original` and `reason`
 - invoice hashing, previous invoice hash and counter, secp256k1 signing and nine qr tags for simplified invoices
 - device requests, compliance checks, reporting and clearance with separate sandbox, simulation and production clients
 
 pass prices before vat and quantities as decimal strings. the current builder uses pieces as the unit. standard invoices require a buyer. see the [order types](src/order.ts) for the full input.
+
+### mixed vat
+
+omit `vat` for the default 15% rate. this basket totals 140.00 sar before tax, 15.00 sar vat and 155.00 sar payable.
+
+```ts
+const lines = [
+  { name: "supplies", quantity: "1", price: "100" },
+  { name: "medicine", quantity: "1", price: "40",
+    vat: { category: "Z", reasonCode: "VATEX-SA-35" } },
+] satisfies import("zatkit").Line[]
+```
+
+| category | supported reasons |
+| --- | --- |
+| standard (`S`) | omit the reason |
+| zero-rated (`Z`) | `VATEX-SA-35`, `VATEX-SA-36`, `VATEX-SA-MLTRY` |
+| exempt (`E`) | `VATEX-SA-29`, `VATEX-SA-29-7`, `VATEX-SA-30` |
+| out of scope (`O`) | `VATEX-SA-OOS` and a free-text `reason` |
+
+choose the reason that applies to the sale. zatkit calculates vat on each category total and requires one consistent reason per category. exports and special buyer identification cases are outside this set.
 
 **keep one chain per device.** use `nextChain()` only once. for the following document use `nextChain({ counter: order.chain.counter, hash })`. reserve the next counter and save the document and chain together before submission. serialize concurrent sales on the same device. keep the original xml for retries.
 
@@ -126,7 +147,6 @@ the offline tests use bash and openssl. for the full validation run, install jav
 
 ## roadmap
 
-- zero-rated, exempt, out-of-scope and mixed vat categories
 - document discounts, advance payments and foreign currencies
 - more examples for durable invoice chains and retry handling
 

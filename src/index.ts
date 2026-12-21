@@ -22,3 +22,4 @@ export {
 	validateOrder,
 } from "./order.js";
 export { encodeQr, type Stamp } from "./qr.js";
+export type { Vat } from "./vat.js";

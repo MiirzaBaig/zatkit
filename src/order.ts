@@ -1,4 +1,7 @@
 import { createHash } from "node:crypto";
+import { field } from "./fields.js";
+import { calculate } from "./totals.js";
+import type { Vat } from "./vat.js";
 
 export interface Party {
 	name: string;
@@ -42,6 +45,7 @@ export interface Line {
 	quantity: string;
 	price: string;
 	discount?: string;
+	vat?: Vat;
 }
 export type Order = {
 	id: string;
@@ -61,15 +65,6 @@ export type Order = {
 		| { kind: "credit" | "debit"; original: string; reason: string }
 	);
 
-export function field(s: string, key: string, pattern?: RegExp) {
-	if (
-		typeof s !== "string" ||
-		!s.trim() ||
-		/[^\u0020-\ud7ff\ue000-\ufffd\u{10000}-\u{10ffff}]/u.test(s) ||
-		(pattern && !pattern.test(s))
-	)
-		throw Error(`invalid ${key}`);
-}
 function party(p: Party, key: string) {
 	for (const name of ["name", "city", "street", "district"] as const)
 		field(p?.[name], `${key}.${name}`);
@@ -77,14 +72,6 @@ function party(p: Party, key: string) {
 	field(p.building, `${key}.building`, /^\d{4}$/);
 	field(p.postal, `${key}.postal`, /^\d{5}$/);
 }
-function units(value: string, key: string, digits = 6) {
-	field(value, key, new RegExp(`^\\d{1,12}(?:\\.\\d{1,${digits}})?$`));
-	const [whole, fraction = ""] = value.split(".");
-	return BigInt(whole + fraction.padEnd(digits, "0"));
-}
-const tax = (net: bigint) => (net * 15n + 50n) / 100n;
-export const money = (n: bigint) =>
-	`${String(n / 100n)}.${String(n % 100n).padStart(2, "0")}`;
 export function validateOrder(o: Order) {
 	field(o.id, "id");
 	field(o.uuid, "uuid", /^[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}$/i);
@@ -121,18 +108,5 @@ export function validateOrder(o: Order) {
 	)
 		throw Error("invalid chain");
 	if (!Array.isArray(o.lines) || !o.lines.length) throw Error("missing lines");
-	const lines = o.lines.map((line: Line, i) => {
-		const key = `lines[${i}].`;
-		field(line.name, `${key}name`);
-		const q = units(line.quantity, `${key}quantity`);
-		if (!q) throw Error(`invalid ${key}quantity`);
-		const discount = units(line.discount ?? "0", `${key}discount`, 2);
-		const net =
-			(units(line.price, `${key}price`) * q + 5000000000n) / 10000000000n -
-			discount;
-		if (net < 0) throw Error(`excess ${key}discount`);
-		return { line, net, vat: tax(net), discount };
-	});
-	const net = lines.reduce((n, l) => n + l.net, 0n);
-	return { lines, net, vat: tax(net) };
+	return calculate(o.lines);
 }

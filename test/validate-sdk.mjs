@@ -11,7 +11,7 @@ import {
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { createInvoice } from "../dist/index.js";
-import { order } from "./example.js";
+import { mixed, order, other } from "./example.js";
 
 const samples = process.env.ZATCA_SAMPLES;
 assert.ok(
@@ -73,6 +73,7 @@ function validate(path, expected) {
 			output.includes(path.includes("Simplified") ? "BR-CO-04" : "BR-KSA-84"),
 			output,
 		);
+	if (expected.includes("KSA")) assert.doesNotMatch(output, /\[WARN\]/);
 	for (const stage of expected)
 		assert.ok(output.includes(`[${stage}] validation result : PASSED`), output);
 	console.log(path, invalid ? "rejected as expected" : "passed");
@@ -99,11 +100,18 @@ try {
 						: undefined,
 				credentials: { certificate, privateKey },
 			};
-			const path = join(work, `${profile}-${kind}.xml`);
-			writeFileSync(path, createInvoice(request).xml);
-			const stages = ["XSD", "EN", "KSA", "PIH"];
-			if (profile === "simplified") stages.push("QR", "SIGNATURE");
-			validate(path, stages);
+			for (const [name, lines] of Object.entries({
+				base: order.lines,
+				mixed,
+				combined: [...mixed, ...other],
+			})) {
+				request.lines = lines;
+				const path = join(work, `${profile}-${kind}-${name}.xml`);
+				writeFileSync(path, createInvoice(request).xml);
+				const stages = ["XSD", "EN", "KSA", "PIH"];
+				if (profile === "simplified") stages.push("QR", "SIGNATURE");
+				validate(path, stages);
+			}
 		}
 } finally {
 	rmSync(work, { recursive: true, force: true });

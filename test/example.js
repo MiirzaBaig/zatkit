@@ -20,3 +20,30 @@ export const order = {
 	kind: "invoice",
 	lines: [{ name: "a < b", quantity: "1", price: "1.005", discount: "0.01" }],
 };
+export const mixed = [
+	{ name: "supplies", price: "100", quantity: "1" },
+	{
+		name: "medicine",
+		price: "40",
+		quantity: "1",
+		vat: { category: "Z", reasonCode: "VATEX-SA-35" },
+	},
+];
+export const other = [
+	{
+		name: "insurance",
+		price: "25",
+		quantity: "1",
+		vat: { category: "E", reasonCode: "VATEX-SA-29-7" },
+	},
+	{
+		name: "outside scope",
+		price: "10",
+		quantity: "1",
+		vat: {
+			category: "O",
+			reasonCode: "VATEX-SA-OOS",
+			reason: "Outside scope of VAT",
+		},
+	},
+];

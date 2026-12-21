@@ -12,7 +12,7 @@ import {
 	Utf8String,
 } from "asn1js";
 import { publicKeyDer, signBytes } from "./device.js";
-import { field } from "./order.js";
+import { field } from "./fields.js";
 export type Environment = "sandbox" | "simulation" | "production";
 export interface Device {
 	commonName: string;

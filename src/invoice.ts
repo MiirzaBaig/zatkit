@@ -1,9 +1,10 @@
 import type { X509Certificate } from "node:crypto";
 import { BitString, fromBER, Sequence } from "asn1js";
-import { attachment, buildInvoice } from "./builder.js";
+import { attachment, renderInvoice } from "./builder.js";
 import { publicKeyDer, signBytes } from "./device.js";
+import { money } from "./fields.js";
 import { hashInvoice } from "./hash.js";
-import { money, type Order, validateOrder } from "./order.js";
+import { type Order, validateOrder } from "./order.js";
 import { encodeQr } from "./qr.js";
 import { extension, marker } from "./xades.js";
 
@@ -24,7 +25,8 @@ export function certificateSignature(cert: X509Certificate) {
 	return Buffer.from(bits.valueBlock.valueHexView);
 }
 export function createInvoice(order: InvoiceOrder) {
-	const unsigned = buildInvoice(order);
+	const totals = validateOrder(order);
+	const unsigned = renderInvoice(order, totals);
 	const hash = hashInvoice(unsigned);
 	if (order.profile === "standard") return { xml: unsigned, hash, qr: null };
 	const { privateKey, certificate: cert } = order.credentials;
@@ -43,13 +45,13 @@ export function createInvoice(order: InvoiceOrder) {
 	const signature = signBytes(Buffer.from(hash, "base64"), privateKey).toString(
 		"base64",
 	);
-	const { net, vat } = validateOrder(order);
+	const { payable, vat } = totals;
 	const qr = encodeQr(
 		{
 			seller: order.seller.name,
 			vat: order.seller.vat,
 			issuedAt: order.issuedAt,
-			total: money(net + vat),
+			total: money(payable),
 			tax: money(vat),
 		},
 		{

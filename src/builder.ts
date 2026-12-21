@@ -1,4 +1,7 @@
-import { money, type Order, type Party, validateOrder } from "./order.js";
+import { money } from "./fields.js";
+import { type Order, type Party, validateOrder } from "./order.js";
+import type { Totals } from "./totals.js";
+import { reasonText, type Vat } from "./vat.js";
 
 const base = "urn:oasis:names:specification:ubl:schema:xsd:";
 export const ns = {
@@ -16,7 +19,19 @@ const id = (s: string) => b("ID", s);
 const amount = (key: string, n: bigint) =>
 	b(key, money(n), ' currencyID="SAR"');
 const scheme = a("TaxScheme", id("VAT"));
-const category = id("S") + b("Percent", "15.00") + scheme;
+function category(tax: Vat, breakdown = false) {
+	const reason =
+		breakdown && tax.category !== "S"
+			? b("TaxExemptionReasonCode", tax.reasonCode) +
+				b("TaxExemptionReason", reasonText(tax))
+			: "";
+	return (
+		id(tax.category) +
+		b("Percent", tax.category === "S" ? "15.00" : "0.00") +
+		reason +
+		scheme
+	);
+}
 function party(p: Party, crn?: string) {
 	const address =
 		b("StreetName", p.street) +
@@ -42,12 +57,18 @@ export const attachment = (key: string, value: string) =>
 				b("EmbeddedDocumentBinaryObject", value, ' mimeCode="text/plain"'),
 			),
 	);
-function totals(net: bigint, vat: bigint) {
+function totals({ net, vat, groups, payable }: Totals) {
 	const tax = amount("TaxAmount", vat);
-	const sub = a(
-		"TaxSubtotal",
-		amount("TaxableAmount", net) + tax + a("TaxCategory", category),
-	);
+	const sub = groups
+		.map((g) =>
+			a(
+				"TaxSubtotal",
+				amount("TaxableAmount", g.net) +
+					amount("TaxAmount", g.vat) +
+					a("TaxCategory", category(g.tax, true)),
+			),
+		)
+		.join("");
 	return (
 		a("TaxTotal", tax) +
 		a("TaxTotal", tax + sub) +
@@ -56,12 +77,15 @@ function totals(net: bigint, vat: bigint) {
 			amount("LineExtensionAmount", net) +
 				amount("TaxExclusiveAmount", net) +
 				amount("TaxInclusiveAmount", net + vat) +
-				amount("PayableAmount", net + vat),
+				amount("PayableAmount", payable),
 		)
 	);
 }
 export function buildInvoice(o: Order) {
-	const { lines, net, vat } = validateOrder(o);
+	return renderInvoice(o, validateOrder(o));
+}
+export function renderInvoice(o: Order, result: Totals) {
+	const { lines } = result;
 	const date = o.issuedAt.slice(0, 10);
 	const code = { invoice: "388", credit: "381", debit: "383" }[o.kind];
 	const type = o.profile === "standard" ? "01" : "02";
@@ -94,7 +118,7 @@ export function buildInvoice(o: Order) {
 				(o.kind === "invoice" ? "" : b("InstructionNote", o.reason)),
 		);
 	const items = lines
-		.map(({ line, net, discount, vat }, i) => {
+		.map(({ line, net, discount, vat, tax: classification }, i) => {
 			const allowance = discount
 				? a(
 						"AllowanceCharge",
@@ -109,7 +133,8 @@ export function buildInvoice(o: Order) {
 			);
 			const item = a(
 				"Item",
-				b("Name", line.name) + a("ClassifiedTaxCategory", category),
+				b("Name", line.name) +
+					a("ClassifiedTaxCategory", category(classification)),
 			);
 			return a(
 				"InvoiceLine",
@@ -123,5 +148,5 @@ export function buildInvoice(o: Order) {
 			);
 		})
 		.join("");
-	return `<Invoice xmlns="${ns.invoice}" xmlns:cac="${ns.cac}" xmlns:cbc="${ns.cbc}" xmlns:ext="${ns.ext}">${header}${refs}${parties}${payment}${totals(net, vat)}${items}</Invoice>`;
+	return `<Invoice xmlns="${ns.invoice}" xmlns:cac="${ns.cac}" xmlns:cbc="${ns.cbc}" xmlns:ext="${ns.ext}">${header}${refs}${parties}${payment}${totals(result)}${items}</Invoice>`;
 }
