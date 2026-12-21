@@ -2,6 +2,7 @@ import type { Environment } from "./csr.js";
 import { verifyInvoice } from "./hash.js";
 import { type ClientOptions, DeliveryError, request } from "./transport.js";
 export interface Csid {
+	environment?: Environment;
 	binarySecurityToken: string;
 	secret: string;
 	requestID: string;
@@ -60,6 +61,7 @@ export function createClient(
 	transport: typeof fetch = fetch,
 	options: ClientOptions = {},
 ) {
+	if (!Object.hasOwn(paths, env)) throw Error("invalid gateway environment");
 	const base = `https://gw-fatoora.zatca.gov.sa/e-invoicing/${paths[env]}/`;
 	async function post(
 		path: string,
@@ -67,6 +69,8 @@ export function createClient(
 		headers: Record<string, string>,
 		auth?: Csid,
 	) {
+		if (auth?.environment !== undefined && auth.environment !== env)
+			throw Error("csid environment mismatch");
 		const { response, data } = await request(
 			transport,
 			base + path,
@@ -128,7 +132,12 @@ export function createClient(
 			(typeof requestID === "number" && !Number.isSafeInteger(requestID))
 		)
 			throw new GatewayError(status, [], warnings);
-		return { requestID: String(requestID), binarySecurityToken, secret };
+		return {
+			environment: env,
+			requestID: String(requestID),
+			binarySecurityToken,
+			secret,
+		};
 	}
 	async function submit(
 		mode: "check" | "report" | "clear",
@@ -178,7 +187,12 @@ export function createClient(
 			["PASS", "WARNING"].includes(data.validationResults?.status)
 		)
 			return { status, warnings, result: "checked" as const };
-		throw new GatewayError(status, [], warnings);
+		if (
+			(mode === "report" && data.reportingStatus === "NOT_REPORTED") ||
+			(mode === "clear" && data.clearanceStatus === "NOT_CLEARED")
+		)
+			throw new GatewayError(status, [], warnings);
+		throw new DeliveryError("invalid-response");
 	}
 	return {
 		compliance: (csr: string, otp: string) =>

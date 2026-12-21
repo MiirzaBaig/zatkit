@@ -203,3 +203,20 @@ test("redact echoed authentication data in diagnostics", async () => {
 		(e) => e.errors[0].message === "[redacted] [redacted]",
 	);
 });
+test("keep credentials in the issuing environment", async () => {
+	const sandbox = createClient("sandbox", async () => Response.json(auth));
+	const issued = await sandbox.compliance("csr", "mock-code");
+	const other = createClient("simulation", async () =>
+		assert.fail("unexpected request"),
+	);
+	await assert.rejects(other.production(issued), /environment mismatch/);
+	await assert.rejects(other.clear(invoice, issued), /environment mismatch/);
+});
+test("missing clearance payload leaves delivery unknown", async () => {
+	const client = createClient("sandbox", async () =>
+		Response.json({ clearanceStatus: "CLEARED" }),
+	);
+	await assert.rejects(client.clear(invoice, auth), {
+		reason: "invalid-response",
+	});
+});

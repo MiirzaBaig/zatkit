@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { buildInvoice, validateOrder } from "../dist/index.js";
-import { adjusted, order } from "./example.js";
+import { adjusted, order, prepaid } from "./example.js";
 
 test("allocate document adjustments exactly once", () => {
 	const sale = { ...order, ...adjusted };
@@ -46,8 +46,6 @@ test("require a reason code on document charges", () =>
 			}),
 		/reasonCode/,
 	));
-
-import { prepaid } from "./example.js";
 
 test("apply two advances to the final balance", () => {
 	const sale = { ...order, ...prepaid };
