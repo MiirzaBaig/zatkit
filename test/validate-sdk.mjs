@@ -107,7 +107,11 @@ try {
 				combined: { lines: [...mixed, ...other] },
 				adjusted,
 				...(kind === "invoice"
-					? { prepaid, advance: { kind: "advance" } }
+					? {
+							prepaid,
+							foreign: { ...prepaid, currency: "USD", sarPerUnit: "3.75" },
+							advance: { kind: "advance" },
+						}
 					: {}),
 			})) {
 				const path = join(work, `${profile}-${kind}-${name}.xml`);

@@ -61,9 +61,13 @@ export type Order = {
 	adjustments?: readonly Adjustment[];
 	rounding?: string;
 } & (
-	| { profile: "standard"; buyer: Party }
-	| { profile: "simplified"; buyer?: Party }
+	| { currency?: "SAR"; sarPerUnit?: never }
+	| { currency: "USD" | "EUR" | "GBP" | "AED"; sarPerUnit: string }
 ) &
+	(
+		| { profile: "standard"; buyer: Party }
+		| { profile: "simplified"; buyer?: Party }
+	) &
 	(
 		| { kind: "invoice"; advances?: readonly Advance[] }
 		| { kind: "advance"; advances?: never }

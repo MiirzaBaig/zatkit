@@ -52,10 +52,20 @@ export function calculate(order: Order) {
 	const prepaid = advances.reduce((sum, p) => sum + p.net + p.vat, 0n);
 	if (advances.length && (groups.length !== 1 || !byCategory.has("S")))
 		throw Error("advances require standard-rated lines");
+	const currency = order.currency === undefined ? "SAR" : order.currency;
+	field(currency, "currency", /^(SAR|USD|EUR|GBP|AED)$/);
+	if (currency === "SAR" && order.sarPerUnit !== undefined)
+		throw Error("unexpected sarPerUnit");
+	const rate =
+		currency === "SAR" ? 1000000n : units(order.sarPerUnit ?? "", "sarPerUnit");
+	if (!rate) throw Error("invalid sarPerUnit");
+	const vatSar = (vat * rate + 500000n) / 1000000n;
 	const payable = net + vat + rounding - prepaid;
 	if (payable < 0n) throw Error("negative payable amount");
 	return {
 		lines,
+		currency,
+		vatSar,
 		groups,
 		net,
 		vat,

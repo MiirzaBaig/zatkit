@@ -32,14 +32,14 @@ export function createInvoice(order: InvoiceOrder) {
 	const signature = signBytes(Buffer.from(hash, "base64"), privateKey).toString(
 		"base64",
 	);
-	const { payable, vat } = totals;
+	const { payable, vatSar } = totals;
 	const qr = encodeQr(
 		{
 			seller: order.seller.name,
 			vat: order.seller.vat,
 			issuedAt: order.issuedAt,
 			total: money(payable),
-			tax: money(vat),
+			tax: money(vatSar),
 		},
 		{
 			hash,

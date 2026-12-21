@@ -16,8 +16,8 @@ const a = (key: string, value: string) => `<cac:${key}>${value}</cac:${key}>`;
 const b = (key: string, value: string, attrs = "") =>
 	`<cbc:${key}${attrs}>${escapeXml(value)}</cbc:${key}>`;
 const id = (s: string) => b("ID", s);
-const amount = (key: string, n: bigint) =>
-	b(key, money(n), ' currencyID="SAR"');
+const amounts = (currency: string) => (key: string, n: bigint) =>
+	b(key, money(n), ` currencyID="${currency}"`);
 const scheme = a("TaxScheme", id("VAT"));
 function category(tax: Vat, breakdown = false) {
 	const reason =
@@ -58,6 +58,8 @@ export const attachment = (key: string, value: string) =>
 			),
 	);
 function totals({
+	currency,
+	vatSar,
 	net,
 	vat,
 	groups,
@@ -68,6 +70,7 @@ function totals({
 	charges,
 	rounding,
 }: Totals) {
+	const amount = amounts(currency);
 	const tax = amount("TaxAmount", vat);
 	const sub = groups
 		.map((g) =>
@@ -92,7 +95,7 @@ function totals({
 				),
 			)
 			.join("") +
-		a("TaxTotal", tax) +
+		a("TaxTotal", amounts("SAR")("TaxAmount", vatSar)) +
 		a("TaxTotal", tax + sub) +
 		a(
 			"LegalMonetaryTotal",
@@ -107,7 +110,8 @@ function totals({
 		)
 	);
 }
-function advanceLines({ advances, lines }: Totals) {
+function advanceLines({ advances, lines, currency }: Totals) {
+	const amount = amounts(currency);
 	const standard = category({ category: "S" });
 	return advances
 		.map(({ item, net, vat }, i) => {
@@ -145,7 +149,8 @@ export function buildInvoice(o: Order) {
 	return renderInvoice(o, validateOrder(o));
 }
 export function renderInvoice(o: Order, result: Totals) {
-	const { lines } = result;
+	const { lines, currency } = result;
+	const amount = amounts(currency);
 	const date = o.issuedAt.slice(0, 10);
 	const code = { invoice: "388", advance: "386", credit: "381", debit: "383" }[
 		o.kind
@@ -159,7 +164,7 @@ export function renderInvoice(o: Order, result: Totals) {
 		b("IssueDate", date) +
 		b("IssueTime", o.issuedAt.slice(11)) +
 		b("InvoiceTypeCode", code, ` name="${type}00000"`) +
-		b("DocumentCurrencyCode", "SAR") +
+		b("DocumentCurrencyCode", currency) +
 		b("TaxCurrencyCode", "SAR");
 	const refs =
 		(!note
@@ -207,7 +212,7 @@ export function renderInvoice(o: Order, result: Totals) {
 					allowance +
 					tax +
 					item +
-					a("Price", b("PriceAmount", line.price, ' currencyID="SAR"')),
+					a("Price", b("PriceAmount", line.price, ` currencyID="${currency}"`)),
 			);
 		})
 		.join("");

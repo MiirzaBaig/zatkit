@@ -67,3 +67,13 @@ test("apply two advances to the final balance", () => {
 	])
 		assert.throws(() => validateOrder({ ...sale, advances }));
 });
+test("convert vat to sar without changing the document balance", () => {
+	const sale = { ...order, ...prepaid, currency: "USD", sarPerUnit: "3.75" };
+	const xml = buildInvoice(sale);
+	assert.match(xml, /TaxAmount currencyID="SAR">1068.75</);
+	assert.match(xml, /TaxAmount currencyID="USD">285.00</);
+	assert.match(xml, /PayableAmount currencyID="USD">1035.00</);
+	assert.equal(xml.match(/currencyID="SAR"/g).length, 1);
+	for (const rate of ["0", "-1", undefined, "1.1234567"])
+		assert.throws(() => validateOrder({ ...sale, sarPerUnit: rate }));
+});
