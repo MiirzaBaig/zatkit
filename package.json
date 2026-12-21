@@ -11,8 +11,8 @@
   "scripts": {
     "build": "tsc",
     "test": "npm run build && node --test test/*.test.js",
-    "check": "biome check src test && npm test",
-    "format": "biome check --write src test",
+    "check": "biome check src test examples && npm test && node --test examples/outbox.test.mjs",
+    "format": "biome check --write src test examples",
     "test:sdk": "npm run check && node test/validate-sdk.mjs",
     "prepare": "npm run build"
   },

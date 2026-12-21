@@ -73,6 +73,8 @@ choose the reason that applies to the sale. zatkit calculates vat on each catego
 
 **keep one chain per device.** use `nextChain()` only once. for the following document use `nextChain({ counter: order.chain.counter, hash })`. reserve the next counter and save the document and chain together before submission. serialize concurrent sales on the same device. keep the original xml for retries.
 
+the [sqlite example](examples/outbox.mjs) stores documents by device and business operation. use the same operation id and uuid for a replay. the unique keys and transaction protect the chain across workers. a row left in `sending` needs reconciliation before another attempt. protect the database as invoice data. the example uses node 22.13+ and keeps signing credentials out of the database.
+
 ## onboard a device
 
 continue in the same file as the quick start. these examples target the public developer sandbox. use dummy seller data and the test inputs from the [developer portal manual](https://zatca.gov.sa/en/E-Invoicing/Introduction/Guidelines/Documents/DEVELOPER-PORTAL-MANUAL.pdf). keep credentials for each environment separate.
