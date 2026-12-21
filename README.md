@@ -43,7 +43,7 @@ the two cups cost 20.00 sar before tax. vat is 3.00 sar and the payable amount i
 
 ## what works today
 
-- domestic sar sales with standard, zero-rated, exempt and out-of-scope lines, decimal quantities, line discounts and half-up rounding
+- domestic sales with standard, zero-rated, exempt and out-of-scope lines, decimal quantities, line discounts and half-up rounding
 - standard and simplified invoices, credit notes and debit notes. notes require `original` and `reason`
 - invoice hashing, previous invoice hash and counter, secp256k1 signing and nine qr tags for simplified invoices
 - device requests, compliance checks, reporting and clearance with separate sandbox, simulation and production clients
@@ -70,6 +70,16 @@ const lines = [
 | out of scope (`O`) | `VATEX-SA-OOS` and a free-text `reason` |
 
 choose the reason that applies to the sale. zatkit calculates vat on each category total and requires one consistent reason per category. exports and special buyer identification cases are outside this set.
+
+### discounts, rounding and advances
+
+run `node examples/sales.mjs` after `npm ci` in a checkout. the [example](examples/sales.mjs) prepares four standard documents locally without submitting them.
+
+- a line `discount` reduces that line before vat. for document `adjustments`, split the amount across the affected categories yourself. assign every cent once. a charge needs a reason code. `rounding` adjusts the payable balance after vat.
+- issue an advance with `kind: "advance"` (386). on the final invoice, pass `advances` with each original id, uuid, issue timestamp and applied net amount. use the same currency and 15% standard-rated lines. the caller tracks unused balances across invoices.
+- the default currency is sar. for usd, eur, gbp or aed, supply `sarPerUnit` as a positive decimal string with up to six decimal places. the example applies two advances to a usd sale. the remaining balance is 1,035 usd and the accounting vat is 1,068.75 sar.
+
+### invoice chains
 
 **keep one chain per device.** use `nextChain()` only once. for the following document use `nextChain({ counter: order.chain.counter, hash })`. reserve the next counter and save the document and chain together before submission. serialize concurrent sales on the same device. keep the original xml for retries.
 
@@ -123,18 +133,20 @@ export async function submit(order: Order, auth: Csid, credentials: Credentials)
 }
 ```
 
-save the cleared xml before delivering a standard invoice. inspect `warnings` even on success. a `GatewayError` carries the http status, errors and warnings.
+save the cleared xml before delivering a standard invoice. inspect `warnings` even on success. a `GatewayError` carries the http status, errors, warnings and a `kind` of `authentication`, `rate-limit`, `rejected` or `unknown`.
 
-**keys stay with you.** zatkit never stores private keys. pass a 32-byte secp256k1 private key and a matching `X509Certificate` in memory. keep keys, csids and one-time codes out of logs and source control.
+requests time out after 30 seconds by default. pass `createClient("sandbox", fetch, { timeoutMs: 15000, signal })` for a custom deadline and abort signal. xml input is limited to 10 mib and gateway responses to 16 mib. after a `DeliveryError` or an unknown gateway outcome, reconcile the saved uuid before retrying. the client never retries automatically.
+
+**keys stay with you.** zatkit never stores private keys. pass a 32-byte secp256k1 private key and a matching `X509Certificate` in memory. the signer checks the key match, validity dates, seller vat and simplified permissions in the device certificate. certificates without a device identity are rejected. your app manages issuer trust, revocation and rotation. preserve the environment field when storing issued csids. keep keys, csids and one-time codes out of logs and source control.
 
 ## verified
 
 | check | result |
 | --- | --- |
-| official zatca sdk 238-r4.0.0 | all six document types passed xsd, european and saudi business rules and previous hash checks. all three simplified documents also passed qr and signature validation |
+| official zatca sdk 238-r4.0.0 | 30 documents passed xsd, european and saudi business rules and previous hash checks. all 15 simplified documents also passed qr and signature validation |
 | official samples | 26 of 26 hashes, signed properties, signatures and qr payloads matched. the validator accepted 20 valid cases and rejected all six intentional errors |
-| public developer sandbox | final run passed 10 of 10 requests with http 200 and zero warnings. both csids, six compliance checks, reporting and clearance |
-| node, bun and deno | 45 checks passed on each runtime with the external samples enabled |
+| public developer sandbox | 16 of 16 requests returned http 200 with zero warnings. both csids, six compliance checks, four reports and four clearances |
+| node, bun and deno | 64 checks passed on each runtime with external samples. a separate node test replayed 100 sales across two sqlite workers |
 
 the sandbox issued a fixed production certificate matching the official sdk test pair. the final reporting test used that pair. compliance used a fresh device key. real taxpayer onboarding and production submission remain unverified.
 
@@ -149,8 +161,8 @@ the offline tests use bash and openssl. for the full validation run, install jav
 
 ## roadmap
 
-- document discounts, advance payments and foreign currencies
-- more examples for durable invoice chains and retry handling
+- independent review of the signing, tax and recovery paths
+- registered taxpayer simulation and certificate rotation tests
 
 ## license
 
