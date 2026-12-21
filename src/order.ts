@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import type { Adjustment } from "./adjustments.js";
 import { field } from "./fields.js";
 import { calculate } from "./totals.js";
 import type { Vat } from "./vat.js";
@@ -56,6 +57,8 @@ export type Order = {
 	seller: Party & { crn: string };
 	chain: Chain;
 	lines: readonly Line[];
+	adjustments?: readonly Adjustment[];
+	rounding?: string;
 } & (
 	| { profile: "standard"; buyer: Party }
 	| { profile: "simplified"; buyer?: Party }
@@ -108,5 +111,5 @@ export function validateOrder(o: Order) {
 	)
 		throw Error("invalid chain");
 	if (!Array.isArray(o.lines) || !o.lines.length) throw Error("missing lines");
-	return calculate(o.lines);
+	return calculate(o);
 }

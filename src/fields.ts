@@ -12,5 +12,7 @@ export function units(value: string, key: string, digits = 6) {
 	const [whole, fraction = ""] = value.split(".");
 	return BigInt(whole + fraction.padEnd(digits, "0"));
 }
-export const money = (n: bigint) =>
-	`${String(n / 100n)}.${String(n % 100n).padStart(2, "0")}`;
+export function money(n: bigint): string {
+	if (n < 0n) return `-${money(-n)}`;
+	return `${String(n / 100n)}.${String(n % 100n).padStart(2, "0")}`;
+}

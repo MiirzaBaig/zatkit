@@ -11,7 +11,7 @@ import {
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { createInvoice } from "../dist/index.js";
-import { mixed, order, other } from "./example.js";
+import { adjusted, mixed, order, other } from "./example.js";
 
 const samples = process.env.ZATCA_SAMPLES;
 assert.ok(
@@ -101,14 +101,14 @@ try {
 						: undefined,
 				credentials: { certificate, privateKey },
 			};
-			for (const [name, lines] of Object.entries({
-				base: order.lines,
-				mixed,
-				combined: [...mixed, ...other],
+			for (const [name, changes] of Object.entries({
+				base: {},
+				mixed: { lines: mixed },
+				combined: { lines: [...mixed, ...other] },
+				adjusted,
 			})) {
-				request.lines = lines;
 				const path = join(work, `${profile}-${kind}-${name}.xml`);
-				writeFileSync(path, createInvoice(request).xml);
+				writeFileSync(path, createInvoice({ ...request, ...changes }).xml);
 				const stages = ["XSD", "EN", "KSA", "PIH"];
 				if (profile === "simplified") stages.push("QR", "SIGNATURE");
 				validate(path, stages);

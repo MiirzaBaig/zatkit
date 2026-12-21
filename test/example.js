@@ -47,3 +47,18 @@ export const other = [
 		},
 	},
 ];
+export const adjusted = {
+	lines: mixed,
+	adjustments: [
+		{ kind: "allowance", category: "S", reason: "discount", amount: "0.07" },
+		{ kind: "allowance", category: "Z", reason: "discount", amount: "0.03" },
+		{
+			kind: "charge",
+			category: "S",
+			reasonCode: "LF",
+			reason: "Legalisation fee",
+			amount: "1.00",
+		},
+	],
+	rounding: "-0.04",
+};

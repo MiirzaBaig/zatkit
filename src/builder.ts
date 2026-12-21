@@ -57,7 +57,16 @@ export const attachment = (key: string, value: string) =>
 				b("EmbeddedDocumentBinaryObject", value, ' mimeCode="text/plain"'),
 			),
 	);
-function totals({ net, vat, groups, payable }: Totals) {
+function totals({
+	net,
+	vat,
+	groups,
+	payable,
+	entries,
+	allowances,
+	charges,
+	rounding,
+}: Totals) {
 	const tax = amount("TaxAmount", vat);
 	const sub = groups
 		.map((g) =>
@@ -70,13 +79,28 @@ function totals({ net, vat, groups, payable }: Totals) {
 		)
 		.join("");
 	return (
+		entries
+			.map((e) =>
+				a(
+					"AllowanceCharge",
+					b("ChargeIndicator", String(e.charge)) +
+						(e.code ? b("AllowanceChargeReasonCode", e.code) : "") +
+						b("AllowanceChargeReason", e.reason) +
+						amount("Amount", e.value) +
+						a("TaxCategory", category(e.tax)),
+				),
+			)
+			.join("") +
 		a("TaxTotal", tax) +
 		a("TaxTotal", tax + sub) +
 		a(
 			"LegalMonetaryTotal",
-			amount("LineExtensionAmount", net) +
+			amount("LineExtensionAmount", net + allowances - charges) +
 				amount("TaxExclusiveAmount", net) +
 				amount("TaxInclusiveAmount", net + vat) +
+				(allowances ? amount("AllowanceTotalAmount", allowances) : "") +
+				(charges ? amount("ChargeTotalAmount", charges) : "") +
+				(rounding ? amount("PayableRoundingAmount", rounding) : "") +
 				amount("PayableAmount", payable),
 		)
 	);

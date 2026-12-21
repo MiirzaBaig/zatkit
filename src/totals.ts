@@ -1,13 +1,14 @@
+import { adjustments } from "./adjustments.js";
 import { field, units } from "./fields.js";
-import type { Line } from "./order.js";
+import type { Order } from "./order.js";
 import { type Vat, validateVat } from "./vat.js";
 
 type Group = { tax: Vat; net: bigint; vat: bigint };
 const taxDue = (net: bigint, tax: Vat) =>
 	tax.category === "S" ? (net * 15n + 50n) / 100n : 0n;
-export function calculate(items: readonly Line[]) {
+export function calculate(order: Order) {
 	const byCategory = new Map<string, Group>();
-	const lines = items.map((line, i) => {
+	const lines = order.lines.map((line, i) => {
 		const key = `lines[${i}].`;
 		field(line?.name, `${key}name`);
 		const tax = validateVat(line.vat, `${key}vat`);
@@ -28,14 +29,36 @@ export function calculate(items: readonly Line[]) {
 		byCategory.set(tax.category, group);
 		return { line, tax, net, vat: taxDue(net, tax), discount };
 	});
+	const { entries, allowances, charges } = adjustments(
+		order.adjustments === undefined ? [] : order.adjustments,
+		byCategory,
+	);
 	const groups = Array.from(byCategory.values());
 	let net = 0n,
 		vat = 0n;
 	for (const group of groups) {
+		if (group.net < 0n) throw Error("allowances exceed category total");
 		group.vat = taxDue(group.net, group.tax);
 		net += group.net;
 		vat += group.vat;
 	}
-	return { lines, groups, net, vat, payable: net + vat };
+	const raw = order.rounding === undefined ? "0" : order.rounding;
+	field(raw, "rounding");
+	const rounding = raw.startsWith("-")
+		? -units(raw.slice(1), "rounding", 2)
+		: units(raw, "rounding", 2);
+	const payable = net + vat + rounding;
+	if (payable < 0n) throw Error("negative payable amount");
+	return {
+		lines,
+		groups,
+		net,
+		vat,
+		payable,
+		entries,
+		allowances,
+		charges,
+		rounding,
+	};
 }
 export type Totals = ReturnType<typeof calculate>;

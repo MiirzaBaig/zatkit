@@ -1,3 +1,4 @@
+export type { Adjustment } from "./adjustments.js";
 export { buildInvoice } from "./builder.js";
 export {
 	type Csid,
