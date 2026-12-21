@@ -1,6 +1,9 @@
 import type { X509Certificate } from "node:crypto";
-import { BitString, fromBER, Sequence } from "asn1js";
 import { attachment, renderInvoice } from "./builder.js";
+import {
+	certificateSignature,
+	checkSigningCertificate,
+} from "./certificate.js";
 import { publicKeyDer, signBytes } from "./device.js";
 import { money } from "./fields.js";
 import { hashInvoice } from "./hash.js";
@@ -17,13 +20,6 @@ export type InvoiceOrder = Order &
 		| { profile: "standard" }
 		| { profile: "simplified"; credentials: Credentials }
 	);
-export function certificateSignature(cert: X509Certificate) {
-	const { result } = fromBER(cert.raw);
-	const bits = result instanceof Sequence && result.valueBlock.value[2];
-	if (!(bits instanceof BitString))
-		throw Error("invalid certificate signature");
-	return Buffer.from(bits.valueBlock.valueHexView);
-}
 export function createInvoice(order: InvoiceOrder) {
 	const totals = validateOrder(order);
 	const unsigned = renderInvoice(order, totals);
@@ -31,17 +27,8 @@ export function createInvoice(order: InvoiceOrder) {
 	if (order.profile === "standard") return { xml: unsigned, hash, qr: null };
 	const { privateKey, certificate: cert } = order.credentials;
 	const publicKey = publicKeyDer(privateKey);
-	const parsed = fromBER(cert.raw).result;
-	const tbs = parsed instanceof Sequence && parsed.valueBlock.value[0];
-	const spki = tbs instanceof Sequence && tbs.valueBlock.value[6];
-	if (
-		!(spki instanceof Sequence) ||
-		!publicKey.equals(Buffer.from(spki.toBER(false)))
-	)
-		throw Error("expected matching secp256k1 key");
 	const now = new Date();
-	if (now < new Date(cert.validFrom) || now > new Date(cert.validTo))
-		throw Error("certificate outside validity period");
+	checkSigningCertificate(cert, publicKey, order.seller.vat, now);
 	const signature = signBytes(Buffer.from(hash, "base64"), privateKey).toString(
 		"base64",
 	);

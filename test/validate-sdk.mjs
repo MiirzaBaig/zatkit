@@ -89,6 +89,7 @@ try {
 		for (const kind of ["invoice", "credit", "debit"]) {
 			const request = {
 				...order,
+				seller: { ...order.seller, vat: "399999999900003" },
 				uuid: randomUUID(),
 				profile,
 				kind,

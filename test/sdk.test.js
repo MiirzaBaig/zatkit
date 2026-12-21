@@ -6,8 +6,8 @@ import test from "node:test";
 import { secp256k1 } from "@noble/curves/secp256k1.js";
 import { DOMParser } from "@xmldom/xmldom";
 import { fromBER } from "asn1js";
+import { certificateSignature } from "../dist/certificate.js";
 import { encodeQr, hashInvoice } from "../dist/index.js";
-import { certificateSignature } from "../dist/invoice.js";
 import { properties } from "../dist/xades.js";
 
 function tags(qr) {

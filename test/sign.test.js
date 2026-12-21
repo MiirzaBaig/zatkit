@@ -6,7 +6,7 @@ import { createInvoice, hashInvoice } from "../dist/index.js";
 import { order } from "./example.js";
 
 const key = () => randomBytes(32);
-test("sign in memory and verify invoice digest", () => {
+function fixture(profile = "1100") {
 	const privateKey = key();
 	const der = Buffer.concat([
 		Buffer.from("302e0201010420", "hex"),
@@ -15,14 +15,18 @@ test("sign in memory and verify invoice digest", () => {
 	]);
 	const certificate = new X509Certificate(
 		execFileSync(
-			"sh",
+			"bash",
 			[
 				"-c",
-				"cat | openssl req -new -x509 -keyform DER -key /dev/stdin -subj /CN=test -days 1",
+				`cat | openssl req -new -x509 -keyform DER -key /dev/stdin -subj /CN=test -days 1 -config <(printf '[req]\ndistinguished_name=dn\nx509_extensions=ext\n[dn]\n[ext]\nsubjectAltName=dirName:device\n[device]\nUID=${order.seller.vat}\ntitle=${profile}\n')`,
 			],
 			{ input: der },
 		),
 	);
+	return { privateKey, certificate };
+}
+test("sign in memory and verify invoice digest", () => {
+	const { privateKey, certificate } = fixture();
 	const { xml, hash, qr } = createInvoice({
 		...order,
 		credentials: { privateKey, certificate },
@@ -63,4 +67,33 @@ test("standard awaits clearance", () => {
 		createInvoice({ ...order, profile: "standard", buyer: order.seller }).qr,
 		null,
 	);
+});
+test("check certificate identity, profile and validity", async () => {
+	const credentials = fixture();
+	assert.throws(
+		() =>
+			createInvoice({
+				...order,
+				credentials,
+				seller: { ...order.seller, vat: "311111111111113" },
+			}),
+		/seller vat/,
+	);
+	assert.throws(
+		() => createInvoice({ ...order, credentials: fixture("1000") }),
+		/disallows/,
+	);
+	const { checkSigningCertificate } = await import("../dist/certificate.js");
+	const { publicKeyDer } = await import("../dist/device.js");
+	for (const date of [new Date(0), new Date("2100-01-01")])
+		assert.throws(
+			() =>
+				checkSigningCertificate(
+					credentials.certificate,
+					publicKeyDer(credentials.privateKey),
+					order.seller.vat,
+					date,
+				),
+			/validity/,
+		);
 });
