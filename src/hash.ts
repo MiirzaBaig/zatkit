@@ -23,7 +23,8 @@ function attr(s: string) {
 		.replaceAll("\t", "&#x9;");
 }
 // inclusive canonical form for ubl with unqualified attributes
-function render(node: Node, inherited: Map<string, string>): string {
+function render(node: Node, inherited: Map<string, string>, depth = 0): string {
+	if (depth > 100) throw Error("invoice nesting too deep");
 	if (node.nodeType === 8) return "";
 	if (node.nodeType === 3 || node.nodeType === 4)
 		return escapeXml(node.nodeValue ?? "").replaceAll("\r", "&#xD;");
@@ -51,9 +52,11 @@ function render(node: Node, inherited: Map<string, string>): string {
 		...declarations.sort(byName),
 		...attrs.sort(byName),
 	].join(" ");
-	return `<${start}>${Array.from(e.childNodes, (n) => render(n, scope)).join("")}</${e.tagName}>`;
+	return `<${start}>${Array.from(e.childNodes, (n) => render(n, scope, depth + 1)).join("")}</${e.tagName}>`;
 }
-export function hashInvoice(xml: string) {
+function parse(xml: string) {
+	if (Buffer.byteLength(xml) > 10 * 1024 * 1024)
+		throw Error("invoice too large");
 	if (/<!DOCTYPE|<\?(?!xml\s)/i.test(xml))
 		throw Error("unsupported XML markup");
 	const root = new DOMParser({
@@ -63,8 +66,33 @@ export function hashInvoice(xml: string) {
 	}).parseFromString(xml, "application/xml").documentElement;
 	if (!root || root.namespaceURI !== ns.invoice || root.localName !== "Invoice")
 		throw Error("expected UBL invoice");
+	return root;
+}
+function digest(root: Element) {
 	return createHash("sha256").update(render(root, new Map())).digest("base64");
 }
 function byName(a: string, b: string) {
 	return a.slice(0, a.indexOf("=")) < b.slice(0, b.indexOf("=")) ? -1 : 1;
+}
+
+export function hashInvoice(xml: string) {
+	return digest(parse(xml));
+}
+export function verifyInvoice(xml: string, uuid: string, hash: string) {
+	const root = parse(xml);
+	const ids = Array.from(root.childNodes).filter(
+		(n) => n.nodeType === 1 && (n as Element).localName === "UUID",
+	) as Element[];
+	const [id] = ids;
+	if (
+		!uuid ||
+		ids.length !== 1 ||
+		!id ||
+		id.namespaceURI !== ns.cbc ||
+		id.childNodes.length !== 1 ||
+		id.firstChild?.nodeType !== 3 ||
+		id.textContent !== uuid ||
+		digest(root) !== hash
+	)
+		throw Error("inconsistent invoice");
 }

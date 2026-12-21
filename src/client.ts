@@ -1,5 +1,6 @@
 import type { Environment } from "./csr.js";
-import { hashInvoice } from "./hash.js";
+import { verifyInvoice } from "./hash.js";
+import { type ClientOptions, DeliveryError, request } from "./transport.js";
 export interface Csid {
 	binarySecurityToken: string;
 	secret: string;
@@ -22,6 +23,12 @@ export class GatewayError extends Error {
 	) {
 		super(`ZATCA request failed (${status})`);
 	}
+	get kind() {
+		if (this.status === 401 || this.status === 403) return "authentication";
+		if (this.status === 429) return "rate-limit";
+		if (this.status >= 500 || this.status === 408) return "unknown";
+		return "rejected";
+	}
 }
 const paths = {
 	sandbox: "developer-portal",
@@ -34,44 +41,66 @@ function basic(c: Csid) {
 		Authorization: `Basic ${encode(`${c.binarySecurityToken}:${c.secret}`)}`,
 	};
 }
-function messages(value: unknown): ValidationMessage[] {
+function messages(value: unknown, sensitive: unknown[]): ValidationMessage[] {
+	function clean(raw: unknown) {
+		let text = String(raw ?? "");
+		for (const secret of sensitive)
+			if (typeof secret === "string" && secret)
+				text = text.replaceAll(secret, "[redacted]");
+		return text;
+	}
 	if (!Array.isArray(value)) return [];
 	return value.map((m) => ({
-		code: String(m?.code ?? m?.errorCode ?? ""),
-		message: String(m?.message ?? m?.errorMessage ?? ""),
+		code: clean(m?.code ?? m?.errorCode ?? ""),
+		message: clean(m?.message ?? m?.errorMessage ?? ""),
 	}));
 }
 export function createClient(
 	env: Environment,
 	transport: typeof fetch = fetch,
+	options: ClientOptions = {},
 ) {
 	const base = `https://gw-fatoora.zatca.gov.sa/e-invoicing/${paths[env]}/`;
 	async function post(
 		path: string,
 		body: object,
 		headers: Record<string, string>,
+		auth?: Csid,
 	) {
-		const response = await transport(base + path, {
-			method: "POST",
-			redirect: "manual",
-			headers: {
-				"Accept-Version": "V2",
-				"Content-Type": "application/json",
-				"Accept-Language": "en",
-				...headers,
+		const { response, data } = await request(
+			transport,
+			base + path,
+			{
+				method: "POST",
+				redirect: "manual",
+				headers: {
+					"Accept-Version": "V2",
+					"Content-Type": "application/json",
+					"Accept-Language": "en",
+					...headers,
+				},
+				body: JSON.stringify(body),
 			},
-			body: JSON.stringify(body),
-		});
+			options,
+		);
 		const status = response.status;
 		if (status === 303 && path === "invoices/clearance/single")
 			return { status, data: {}, warnings: [] };
-		const data = await response.json().catch(() => null);
+		if (response.ok && !data) throw new DeliveryError("invalid-response");
 		const validation = data?.validationResults;
-		const errors = [
-			...messages(validation?.errorMessages),
-			...messages(data?.errors),
+		const sensitive = [
+			headers.OTP,
+			headers.Authorization?.slice(6),
+			auth?.binarySecurityToken,
+			auth?.secret,
+			data?.binarySecurityToken,
+			data?.secret,
 		];
-		const warnings = messages(validation?.warningMessages);
+		const errors = [
+			...messages(validation?.errorMessages, sensitive),
+			...messages(data?.errors, sensitive),
+		];
+		const warnings = messages(validation?.warningMessages, sensitive);
 		if (
 			!response.ok ||
 			!data ||
@@ -85,11 +114,13 @@ export function createClient(
 		path: string,
 		body: object,
 		headers: Record<string, string>,
+		auth?: Csid,
 	): Promise<Csid> {
-		const { status, data, warnings } = await post(path, body, headers);
+		const { status, data, warnings } = await post(path, body, headers, auth);
 		const { requestID, binarySecurityToken, secret } = data;
 		if (
 			!requestID ||
+			(typeof requestID !== "string" && typeof requestID !== "number") ||
 			typeof binarySecurityToken !== "string" ||
 			!binarySecurityToken ||
 			typeof secret !== "string" ||
@@ -110,16 +141,17 @@ export function createClient(
 			clear: "invoices/clearance/single",
 		};
 		const { xml, uuid, hash } = invoice;
-		if (
-			hashInvoice(xml) !== hash ||
-			xml.match(/<cbc:UUID>([^<]+)</)?.[1] !== uuid
-		)
-			throw Error("inconsistent invoice");
+		verifyInvoice(xml, uuid, hash);
 		const body = { invoiceHash: hash, uuid, invoice: encode(xml) };
 		const headers: Record<string, string> = basic(auth);
 		if (mode !== "check")
 			headers["Clearance-Status"] = mode === "clear" ? "1" : "0";
-		const { data, status, warnings } = await post(paths[mode], body, headers);
+		const { data, status, warnings } = await post(
+			paths[mode],
+			body,
+			headers,
+			auth,
+		);
 		if (status === 303)
 			return { status, warnings, result: "disabled" as const };
 		if (
@@ -127,9 +159,16 @@ export function createClient(
 			data.clearanceStatus === "CLEARED" &&
 			typeof data.clearedInvoice === "string"
 		) {
-			const xml = Buffer.from(data.clearedInvoice, "base64").toString();
-			if (hashInvoice(xml) !== hash)
-				throw Error("cleared invoice hash mismatch");
+			let xml: string;
+			try {
+				const bytes = Buffer.from(data.clearedInvoice, "base64");
+				if (bytes.toString("base64") !== data.clearedInvoice)
+					throw Error("invalid base64");
+				xml = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+				verifyInvoice(xml, uuid, hash);
+			} catch {
+				throw new DeliveryError("invalid-response");
+			}
 			return { status, warnings, result: "cleared" as const, xml };
 		}
 		if (mode === "report" && data.reportingStatus === "REPORTED")
@@ -149,6 +188,7 @@ export function createClient(
 				"production/csids",
 				{ compliance_request_id: auth.requestID },
 				basic(auth),
+				auth,
 			),
 		check: (invoice: Submission, auth: Csid) => submit("check", invoice, auth),
 		report: (invoice: Submission, auth: Csid) =>

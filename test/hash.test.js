@@ -20,3 +20,19 @@ test("canonical hash matches libxml and preserves significant space", () => {
 	assert.notEqual(hashInvoice(xml.replace("</Invoice>", " </Invoice>")), hash);
 	assert.throws(() => hashInvoice(`<!DOCTYPE Invoice>${xml}`));
 });
+test("bound xml size and depth", () => {
+	assert.throws(
+		() => hashInvoice("x".repeat(10 * 1024 * 1024 + 1)),
+		/too large/,
+	);
+	assert.throws(
+		() =>
+			hashInvoice(
+				buildInvoice(order).replace(
+					"</Invoice>",
+					`${"<a>".repeat(110) + "</a>".repeat(110)}</Invoice>`,
+				),
+			),
+		/too deep/,
+	);
+});
