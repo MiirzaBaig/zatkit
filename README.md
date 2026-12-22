@@ -13,10 +13,16 @@ the earlier [typescript library](https://github.com/wes4m/zatca-xml-js) has gone
 ## install the beta
 
 ```sh
+npm install zatkit@beta
+```
+
+use the `beta` tag for `0.1.0-beta.1`. you can also install the matching github tag.
+
+```sh
 npm install github:MiirzaBaig/zatkit#v0.1.0-beta.1
 ```
 
-use node 22 or 24 with git installed. the github install builds the tagged version from source. see the [release notes](https://github.com/MiirzaBaig/zatkit/releases/tag/v0.1.0-beta.1) for npm availability.
+use node 22 or 24. the github install requires git and builds the tagged version from source.
 
 ## quick start
 
