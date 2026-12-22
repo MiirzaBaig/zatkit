@@ -1,7 +1,6 @@
 {
   "name": "zatkit",
-  "version": "0.0.0",
-  "private": true,
+  "version": "0.1.0-beta.1",
   "type": "module",
   "exports": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -31,5 +30,8 @@
   "repository": {
     "type": "git",
     "url": "git+https://github.com/MiirzaBaig/zatkit.git"
+  },
+  "publishConfig": {
+    "tag": "beta"
   }
 }

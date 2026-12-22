@@ -4,17 +4,19 @@ saudi zatca e-invoicing for typescript. one call, signed invoice.
 
 zatkit builds phase 2 invoices and credit and debit notes for node, bun and deno. it signs simplified invoices locally and prepares standard invoices for clearance.
 
+**public beta.** try zatkit with test data. the official sdk and public developer sandbox checks have passed. registered taxpayer simulation, certificate renewal and production use are still unverified.
+
 ## why zatkit
 
 the earlier [typescript library](https://github.com/wes4m/zatca-xml-js) has gone years without a commit. its open issues include reused invoice identifiers, discount calculations and rejected responses with warnings. zatkit gives each document its own uuid, calculates money with integer arithmetic and returns gateway warnings to your app.
 
-## install from github
+## install the beta
 
 ```sh
-npm install github:MiirzaBaig/zatkit
+npm install github:MiirzaBaig/zatkit#v0.1.0-beta.1
 ```
 
-use node 22 or 24 with git installed. the install builds the package from source. pin a commit for reproducible builds. zatkit is not published to npm.
+use node 22 or 24 with git installed. the github install builds the tagged version from source. see the [release notes](https://github.com/MiirzaBaig/zatkit/releases/tag/v0.1.0-beta.1) for npm availability.
 
 ## quick start
 
@@ -158,6 +160,10 @@ npm run check
 ```
 
 the offline tests use bash and openssl. for the full validation run, install java 21, set `ZATCA_SAMPLES` to the official sdk's `Data/Samples` directory and run `npm run test:sdk`. the sdk stays outside the project. the suite makes no gateway calls.
+
+## beta feedback
+
+try the [mixed vat example](#mixed-vat) with synthetic data. it should produce 140.00 sar before vat, 15.00 sar vat and 155.00 sar payable. if something differs, share the version, runtime, expected result and smallest example that reproduces it in [github issues](https://github.com/MiirzaBaig/zatkit/issues). keep real invoices, seller information and credentials out of reports.
 
 ## roadmap
 
