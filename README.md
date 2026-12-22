@@ -26,6 +26,36 @@ use node 22 or 24. the github install requires git and builds the tagged version
 
 ## quick start
 
+try a standard invoice locally in a fresh folder. run `npm init -y`, then `npm install zatkit@beta`. save this as `invoice.mjs` and run `node invoice.mjs > invoice.xml`. this example uses synthetic data and needs no device credentials or network requests after installation.
+
+```js
+import { randomUUID } from "node:crypto"
+import { buildInvoice, nextChain } from "zatkit"
+
+const seller = {
+  name: "sample seller", vat: "399999999900003", crn: "1010123456",
+  street: "king road", building: "1234", district: "north",
+  city: "riyadh", postal: "12345",
+}
+const issuedAt = new Date().toISOString().slice(0, 19) + "Z"
+const xml = buildInvoice({
+  profile: "standard", kind: "invoice", id: "inv-1", uuid: randomUUID(),
+  issuedAt, deliveryDate: issuedAt.slice(0, 10), paymentCode: "10",
+  chain: nextChain(), seller,
+  buyer: { ...seller, name: "sample buyer", vat: "311111111111113" },
+  lines: [
+    { name: "supplies", quantity: "1", price: "100.00" },
+    { name: "medicine", quantity: "1", price: "40.00",
+      vat: { category: "Z", reasonCode: "VATEX-SA-35" } },
+  ],
+})
+console.log(xml)
+```
+
+look for `TaxExclusiveAmount` of 140.00 sar, `TaxAmount` of 15.00 sar and `PayableAmount` of 155.00 sar in `invoice.xml`.
+
+## sign a simplified invoice
+
 this example signs the first simplified invoice on a test device. pass the device credentials from your app. replace the sample seller with the one on your certificate.
 
 ```ts
@@ -95,7 +125,7 @@ the [sqlite example](examples/outbox.mjs) stores documents by device and busines
 
 ## onboard a device
 
-continue in the same file as the quick start. these examples target the public developer sandbox. use dummy seller data and the test inputs from the [developer portal manual](https://zatca.gov.sa/en/E-Invoicing/Introduction/Guidelines/Documents/DEVELOPER-PORTAL-MANUAL.pdf). keep credentials for each environment separate.
+continue in the same file as the simplified invoice example. these examples target the public developer sandbox. use dummy seller data and the test inputs from the [developer portal manual](https://zatca.gov.sa/en/E-Invoicing/Introduction/Guidelines/Documents/DEVELOPER-PORTAL-MANUAL.pdf). keep credentials for each environment separate.
 
 ```ts
 import { X509Certificate } from "node:crypto"
@@ -169,7 +199,7 @@ the offline tests use bash and openssl. for the full validation run, install jav
 
 ## beta feedback
 
-try the [mixed vat example](#mixed-vat) with synthetic data. it should produce 140.00 sar before vat, 15.00 sar vat and 155.00 sar payable. if something differs, share the version, runtime, expected result and smallest example that reproduces it in [github issues](https://github.com/MiirzaBaig/zatkit/issues). keep real invoices, seller information and credentials out of reports.
+run the [quick start](#quick-start) with synthetic data. it should produce 140.00 sar before vat, 15.00 sar vat and 155.00 sar payable. if something differs, share the version, runtime, expected result and smallest example that reproduces it in [github issues](https://github.com/MiirzaBaig/zatkit/issues). keep real invoices, seller information and credentials out of reports.
 
 ## roadmap
 
