@@ -14,8 +14,10 @@ create a standard invoice from a sample sale with one standard-rated item and on
 
 ```sh
 npm init -y
-npm install zatkit@beta
+npm install zatkit
 ```
+
+this installs the current beta. [view the package on npm](https://www.npmjs.com/package/zatkit)
 
 **2. prepare the invoice.** save this example as `invoice.mjs`.
 

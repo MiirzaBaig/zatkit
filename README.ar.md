@@ -12,7 +12,7 @@
 
 ```sh
 npm init -y
-npm install zatkit@beta
+npm install zatkit
 ```
 
 انسخ [مثال البداية](README.md#quick-start) في ملف باسم `invoice.mjs`، ثم شغّل الأمر التالي.
